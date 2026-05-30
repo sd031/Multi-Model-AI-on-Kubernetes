@@ -138,20 +138,26 @@ TEXT_RESPONSES: List[str] = [
 # ---------------------------------------------------------------------------
 
 
+_STOPWORDS = {
+    "what", "when", "where", "which", "while", "with", "would", "should",
+    "could", "about", "there", "their", "these", "those", "have", "does",
+    "this", "that", "from", "into", "some", "more", "also", "then", "than",
+    "will", "been", "were", "your", "tell", "give", "help", "make", "know",
+    "much", "many", "very", "just", "even", "like", "want", "need", "best",
+}
+
+
 def generate_response(prompt: str, max_tokens: int, temperature: float) -> str:
-    """
-    Generate a deterministic response based on the prompt using MD5 hashing
-    to select a template, then limit the response to max_tokens // 4 words.
-    """
-    # Use MD5 hash of the prompt for deterministic template selection
     prompt_hash = hashlib.md5(prompt.encode("utf-8")).hexdigest()
     index = int(prompt_hash[:8], 16) % len(TEXT_RESPONSES)
     template = TEXT_RESPONSES[index]
 
-    # Extract a topic from the prompt (first meaningful noun phrase approximation)
     words = prompt.strip().split()
-    topic_words = [w for w in words if len(w) > 3 and w.isalpha()]
-    topic = topic_words[0].lower() if topic_words else "this subject"
+    topic_words = [
+        w for w in words
+        if len(w) > 3 and w.isalpha() and w.lower() not in _STOPWORDS
+    ]
+    topic = topic_words[-1].lower() if topic_words else "this subject"
 
     response = template.format(topic=topic)
 

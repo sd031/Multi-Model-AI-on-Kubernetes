@@ -8,7 +8,7 @@ KIND_CONFIG     := k8s/cluster/kind-config.yaml
 REGISTRY_PREFIX := multi-model-ai
 VERSION         := v1.0
 
-MODELS := model-a model-b model-c ai-router
+MODELS := model-a model-b model-c model-llama ai-router
 
 .PHONY: all setup teardown build load deploy demo-routing demo-scaling port-forward clean help
 
@@ -89,6 +89,13 @@ push: build load
 deploy-rbac:
 	@kubectl apply -f k8s/rbac/
 
+## Deploy Ollama inference backend (pulls image from Docker Hub, downloads model on first run)
+deploy-ollama:
+	@echo "── Deploying Ollama backend ──────────────────────────────────────"
+	@kubectl apply -f k8s/ollama/
+	@echo "  Waiting for Ollama pod to start (first run downloads ~1.3 GB model, may take several minutes)..."
+	@kubectl rollout status deployment/ollama -n ai-models --timeout=600s
+
 ## Deploy models
 deploy-models:
 	@echo "── Deploying AI models ──────────────────────────────────────────"
@@ -97,6 +104,7 @@ deploy-models:
 	@kubectl rollout status deployment/model-a -n ai-models --timeout=120s
 	@kubectl rollout status deployment/model-b -n ai-models --timeout=120s
 	@kubectl rollout status deployment/model-c -n ai-models --timeout=120s
+	@kubectl rollout status deployment/model-llama -n ai-models --timeout=120s
 
 ## Deploy router
 deploy-router:
@@ -124,7 +132,7 @@ deploy-monitoring:
 	@kubectl rollout status deployment/grafana -n monitoring --timeout=120s
 
 ## Full deploy
-deploy: deploy-rbac deploy-models deploy-router deploy-ingress deploy-hpa deploy-monitoring
+deploy: deploy-rbac deploy-ollama deploy-models deploy-router deploy-ingress deploy-hpa deploy-monitoring
 	@echo "── All workloads deployed ───────────────────────────────────────"
 	@make status
 
@@ -156,7 +164,7 @@ logs:
 	@kubectl logs -n ai-models -l app=ai-router --tail=50 -f
 
 logs-models:
-	@kubectl logs -n ai-models -l "app in (model-a,model-b,model-c)" --tail=20 -f
+	@kubectl logs -n ai-models -l "app in (model-a,model-b,model-c,model-llama)" --tail=20 -f
 
 ## Watch pod count (useful during scaling demo)
 watch-pods:
@@ -206,6 +214,7 @@ delete-workloads:
 	@kubectl delete -f k8s/ingress/    --ignore-not-found
 	@kubectl delete -f k8s/router/     --ignore-not-found
 	@kubectl delete -f k8s/models/     --ignore-not-found
+	@kubectl delete -f k8s/ollama/     --ignore-not-found
 	@kubectl delete -f k8s/rbac/       --ignore-not-found
 
 teardown:

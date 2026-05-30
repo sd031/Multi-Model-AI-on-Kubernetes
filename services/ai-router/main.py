@@ -36,6 +36,7 @@ logger = logging.getLogger("ai-router")
 MODEL_A_URL = os.getenv("MODEL_A_URL", "http://model-a-svc:8001")
 MODEL_B_URL = os.getenv("MODEL_B_URL", "http://model-b-svc:8002")
 MODEL_C_URL = os.getenv("MODEL_C_URL", "http://model-c-svc:8003")
+MODEL_LLAMA_URL = os.getenv("MODEL_LLAMA_URL", "http://model-llama-svc:8004")
 
 PORT = 8080
 
@@ -50,11 +51,13 @@ BACKEND_TIMEOUT = 30.0  # seconds
 MODEL_A = "model-a"
 MODEL_B = "model-b"
 MODEL_C = "model-c"
+MODEL_LLAMA = "model-llama"
 
 MODEL_URLS: Dict[str, str] = {
     MODEL_A: MODEL_A_URL,
     MODEL_B: MODEL_B_URL,
     MODEL_C: MODEL_C_URL,
+    MODEL_LLAMA: MODEL_LLAMA_URL,
 }
 
 # Code-detection keywords
@@ -71,6 +74,28 @@ CODE_KEYWORDS = [
     "fix the",
     "script",
     "program",
+]
+
+# Creative/reasoning keywords that route to model-llama
+CREATIVE_KEYWORDS = [
+    "story",
+    "poem",
+    "essay",
+    "creative",
+    "narrative",
+    "fiction",
+    "imagine",
+    "summarize",
+    "summary",
+    "analyze",
+    "analysis",
+    "compare",
+    "pros and cons",
+    "reasoning",
+    "explain why",
+    "explain how",
+    "blog post",
+    "article",
 ]
 
 # ---------------------------------------------------------------------------
@@ -108,7 +133,7 @@ router_routing_decisions_total = Counter(
 )
 
 # Initialise circuit state gauges
-for _model in (MODEL_A, MODEL_B, MODEL_C):
+for _model in (MODEL_A, MODEL_B, MODEL_C, MODEL_LLAMA):
     router_circuit_state.labels(model=_model).set(1)
 
 # ---------------------------------------------------------------------------
@@ -127,7 +152,7 @@ class CircuitBreaker:
         # {model_name: {"failures": int, "opened_at": float | None}}
         self._state: Dict[str, Dict[str, Any]] = {
             name: {"failures": 0, "opened_at": None}
-            for name in (MODEL_A, MODEL_B, MODEL_C)
+            for name in (MODEL_A, MODEL_B, MODEL_C, MODEL_LLAMA)
         }
 
     def get_circuit_state(self, model_name: str) -> str:
@@ -174,7 +199,7 @@ class CircuitBreaker:
     def get_all_states(self) -> Dict[str, Dict[str, Any]]:
         """Return a snapshot of all circuit states for admin inspection."""
         result = {}
-        for model_name in (MODEL_A, MODEL_B, MODEL_C):
+        for model_name in (MODEL_A, MODEL_B, MODEL_C, MODEL_LLAMA):
             state = self.get_circuit_state(model_name)
             entry = self._state[model_name]
             result[model_name] = {
@@ -203,6 +228,12 @@ def detect_code_request(text: str) -> bool:
     return any(kw in lower for kw in CODE_KEYWORDS)
 
 
+def detect_creative_request(text: str) -> bool:
+    """Return True if the text appears to be a creative writing or reasoning request."""
+    lower = text.lower()
+    return any(kw in lower for kw in CREATIVE_KEYWORDS)
+
+
 class RouterEngine:
     """
     Encapsulates all routing logic.
@@ -210,13 +241,14 @@ class RouterEngine:
     Priority order:
       1. Explicit X-Model header.
       2. request_type == "embeddings"  → model-c.
-      3. request_type == "code" OR code keywords detected → model-b.
-      4. Default → model-a.
+      3. Creative/reasoning keywords detected → model-llama.
+      4. request_type == "code" OR code keywords detected → model-b.
+      5. Default → model-a.
     """
 
     def __init__(self) -> None:
         # Routing statistics: {model_name: count}
-        self.routing_stats: Dict[str, int] = {MODEL_A: 0, MODEL_B: 0, MODEL_C: 0}
+        self.routing_stats: Dict[str, int] = {MODEL_A: 0, MODEL_B: 0, MODEL_C: 0, MODEL_LLAMA: 0}
 
     def route_request(
         self,
@@ -229,7 +261,7 @@ class RouterEngine:
 
         Returns:
             (model_name, strategy) where strategy is one of:
-            explicit | type_based | code_detected | default
+            explicit | type_based | creative_detected | code_detected | default
         """
         # 1. Explicit header override
         explicit_model = headers.get("x-model", "").lower().strip()
@@ -242,12 +274,17 @@ class RouterEngine:
             self.routing_stats[MODEL_C] = self.routing_stats.get(MODEL_C, 0) + 1
             return MODEL_C, "type_based"
 
-        # 3. Explicit code request type or code keywords
+        # 3. Creative writing or reasoning → model-llama
+        if detect_creative_request(messages_or_prompt):
+            self.routing_stats[MODEL_LLAMA] = self.routing_stats.get(MODEL_LLAMA, 0) + 1
+            return MODEL_LLAMA, "creative_detected"
+
+        # 4. Explicit code request type or code keywords → model-b
         if request_type == "code" or detect_code_request(messages_or_prompt):
             self.routing_stats[MODEL_B] = self.routing_stats.get(MODEL_B, 0) + 1
             return MODEL_B, "code_detected" if request_type != "code" else "type_based"
 
-        # 4. Default: general-purpose model
+        # 5. Default: general-purpose model
         self.routing_stats[MODEL_A] = self.routing_stats.get(MODEL_A, 0) + 1
         return MODEL_A, "default"
 
@@ -304,8 +341,8 @@ app = FastAPI(
     title="AI Router",
     description=(
         "Intelligent request router that dispatches to model-a (general LLM), "
-        "model-b (code LLM), or model-c (embeddings) based on content analysis "
-        "and circuit-breaker state."
+        "model-b (code LLM), model-c (embeddings), or model-llama (creative/reasoning LLM) "
+        "based on content analysis and circuit-breaker state."
     ),
     version="1.0.0",
 )
@@ -421,7 +458,7 @@ async def health():
         "backends": model_statuses,
         "circuit_breakers": {
             name: circuit_breaker.get_circuit_state(name)
-            for name in (MODEL_A, MODEL_B, MODEL_C)
+            for name in (MODEL_A, MODEL_B, MODEL_C, MODEL_LLAMA)
         },
     }
 
@@ -438,11 +475,13 @@ async def admin_routes():
     return {
         "routing_table": {
             "embeddings": {"model": MODEL_C, "strategy": "type_based"},
+            "creative_detected": {"model": MODEL_LLAMA, "strategy": "creative_detected"},
             "code_detected": {"model": MODEL_B, "strategy": "code_detected"},
             "explicit_header": {"model": "<X-Model header value>", "strategy": "explicit"},
             "default": {"model": MODEL_A, "strategy": "default"},
         },
         "code_keywords": CODE_KEYWORDS,
+        "creative_keywords": CREATIVE_KEYWORDS,
         "model_urls": MODEL_URLS,
         "routing_statistics": router_engine.get_stats(),
     }

@@ -38,3 +38,10 @@ spec:
                 name: model-c-svc
                 port:
                   number: 8003
+          - path: /models/llama(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: model-llama-svc
+                port:
+                  number: 8004

@@ -36,7 +36,7 @@ A complete local demo showing how to deploy, route between, auto-scale, and moni
 
 ```bash
 # 1. Clone
-git clone <repo-url> milti_model_ai_on_kubernetes
+git clone https://github.com/sd031/Multi-Model-AI-on-Kubernetes.git milti_model_ai_on_kubernetes
 cd milti_model_ai_on_kubernetes
 
 # 2. Run everything: creates cluster, builds images, deploys workloads

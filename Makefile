@@ -22,7 +22,7 @@ all: setup build load deploy
 	@echo ""
 	@echo "  Router API  : http://localhost:30080/api/v1/chat/completions"
 	@echo "  Prometheus  : http://localhost:30090"
-	@echo "  Grafana     : http://localhost:30300  (admin/admin)"
+	@echo "  Grafana     : http://localhost:30080/grafana  (admin/admin)"
 	@echo ""
 	@echo "Run 'make demo-routing'   to see intelligent request routing"
 	@echo "Run 'make demo-scaling'   to trigger HPA auto-scaling"

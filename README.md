@@ -87,7 +87,7 @@ Quick manual test:
 # General chat → Model A
 curl -s -X POST http://localhost:30080/api/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"messages":[{"role":"user","content":"Explain Kubernetes in simple terms"}]}' \
+  -d '{"messages":[{"role":"user","content":"Explain microservices"}]}' \
   | python3 -m json.tool
 
 # Code request → Model B (auto-detected from "def" / "Python")

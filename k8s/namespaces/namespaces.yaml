@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-models
+  labels:
+    purpose: ai-workloads
+    managed-by: multi-model-ai
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    purpose: observability
+    managed-by: multi-model-ai

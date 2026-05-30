@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-a
+  namespace: ai-models
+  labels:
+    app: model-a
+    version: v1.0
+    model-type: general-llm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: model-a
+  template:
+    metadata:
+      labels:
+        app: model-a
+        version: v1.0
+        model-type: general-llm
+    spec:
+      containers:
+        - name: model-a
+          image: multi-model-ai/model-a:v1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8001
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          env:
+            - name: MODEL_NAME
+              value: model-a
+            - name: LOG_LEVEL
+              value: info
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-a-svc
+  namespace: ai-models
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8001"
+    prometheus.io/path: /metrics
+spec:
+  type: ClusterIP
+  selector:
+    app: model-a
+  ports:
+    - port: 8001
+      targetPort: 8001

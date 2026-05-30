@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ai-models-ingress
+  namespace: ai-models
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: ai-router-svc
+                port:
+                  number: 8080
+          - path: /models/a(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: model-a-svc
+                port:
+                  number: 8001
+          - path: /models/b(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: model-b-svc
+                port:
+                  number: 8002
+          - path: /models/c(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: model-c-svc
+                port:
+                  number: 8003

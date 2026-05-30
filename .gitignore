@@ -1,0 +1,44 @@
+## Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+
+## IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+## Docker
+.docker/
+
+## Kubernetes
+*.kubeconfig
+kubeconfig
+
+## Logs
+*.log
+logs/
+
+## Temp / generated
+tmp/
+temp/
+.tmp/
+*.tmp
+
+## Slide output (generated from Marp)
+docs/slides/*.pdf
+docs/slides/*.html
+docs/slides/*.pptx

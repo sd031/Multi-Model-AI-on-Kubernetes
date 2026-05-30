@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-b
+  namespace: ai-models
+  labels:
+    app: model-b
+    version: v1.0
+    model-type: code-llm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: model-b
+  template:
+    metadata:
+      labels:
+        app: model-b
+        version: v1.0
+        model-type: code-llm
+    spec:
+      containers:
+        - name: model-b
+          image: multi-model-ai/model-b:v1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8002
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          env:
+            - name: MODEL_NAME
+              value: model-b
+            - name: LOG_LEVEL
+              value: info
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-b-svc
+  namespace: ai-models
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8002"
+    prometheus.io/path: /metrics
+spec:
+  type: ClusterIP
+  selector:
+    app: model-b
+  ports:
+    - port: 8002
+      targetPort: 8002
